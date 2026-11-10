@@ -11,6 +11,7 @@ import "@/data/news-lincoln-communication-gap";
 import "@/data/news-baldwin-ai-distribution";
 import "@/data/news-canadian-life-insurance-gap";
 import "@/data/news-ontario-advisor-title-enforcement";
+import "@/data/news-fsra-needs-based-sales-review";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { useMemo, useState } from "react";
