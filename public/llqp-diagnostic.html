@@ -4,7 +4,7 @@
 @media(max-width:800px){.grid,.cards{grid-template-columns:1fr}svg{opacity:.18;width:80%}main{margin:18px auto}h2{font-size:23px}nav{height:62px;font-size:18px}.tag{font-size:10px}.hero{padding:28px 22px}.hero p{font-size:16px}button{font-size:15px}.row{flex-wrap:wrap}}
 </style>
 <header><nav><b><i>◩</i> LifeForge<i>Prep</i></b><span class=tag>LLQP · Canada</span></nav></header>
-<main tabindex=-1></main><footer>Independent practice prototype · Illustrative contracts and draft questions. Check your approved course materials. Scores describe this session only. Refreshing clears your progress.</footer>
+<main tabindex=-1></main><footer>Independent practice prototype · Illustrative contracts and draft questions. Check your approved course materials. <span id="storage">Progress saves after each checked answer in this browser only. Keep the same file and browser to resume.</span></footer>
 <script>
 const topics=['Guarantee values','Withdrawals','Resets & fees','Income periods','Survivor benefits']
 const tips=['Separate the guaranteed floor, market value and insurer top-up.','Divide the withdrawal by the fund value immediately before it. Apply the remaining fraction to each proportional guarantee.','Write the transactions in date order. Identify the base each percentage applies to.','Draw a timeline and mark the final guaranteed payment.','Identify whose life controls payments and when the survivor percentage starts.']
@@ -34,22 +34,68 @@ const main=document.querySelector('main')
 let answers=[],start,elapsed,selected,drill=null,locked=false
 const show=html=>{main.innerHTML=html;main.focus();window.scrollTo(0,0)}
 const bar=n=>`<div class=track><div class=fill style="width:${n}%"></div></div>`
+const key='lifeForge.sg.v2'
+let historyList=[],draft=null
+function warning(){
+ document.querySelector('#storage').textContent='Browser storage unavailable. This session may be lost when you close or reload.'
+}
+function valid(r){
+ return r && Array.isArray(r.answers) && r.answers.length>0 && r.answers.length<=15 && Number.isFinite(r.elapsed)&&r.elapsed>=0 && Number.isFinite(r.date)&&r.answers.every((a,i)=>a && Number.isInteger(a.selected)&&a.selected>=0&&a.selected<4&&a.t===questions[i][0]&&a.ok===(a.selected===questions[i][3]))
+}
+try{
+ const data=JSON.parse(localStorage.getItem(key)||'{}')
+ if(valid(data.draft)&&data.draft.answers.length<15)draft=data.draft
+ if(Array.isArray(data.records))historyList=data.records.filter(r=>valid(r)&&r.answers.length===15).slice(0,10)
+}catch{warning()}
+function save(){
+ try{localStorage.setItem(key,JSON.stringify({draft,records:historyList}))}catch{warning()}
+}
+function checkpoint(){
+ const row={answers:answers.slice(),elapsed:elapsed??Date.now()-start,date:Date.now()}
+ if(answers.length===15){draft=null;historyList=[row,...historyList].slice(0,10)}
+ else draft=row
+ save()
+}
+function resume(){
+ answers=draft.answers.slice();elapsed=null;start=Date.now()-draft.elapsed;ask()
+}
+function openResult(i){
+ answers=historyList[i].answers.slice();elapsed=historyList[i].elapsed;report()
+}
+function total(row){return row.answers.filter(a=>a.ok).length}
+function records(){
+ return '<section style="margin-top:20px"><div class=row><h2>Recent attempts</h2><button class=alt onclick="clearRecords()">Clear progress</button></div><p class=muted>Up to 10 completed diagnostics in this browser. Follow-up drills are excluded.</p>'+historyList.map((r,i)=>{
+ const diff=historyList[i+1]?total(r)-total(historyList[i+1]):null
+ const change=diff===null?'':diff===0?' · Same score': ' · '+(diff>0?'+':'')+diff+' correct vs previous'
+ return '<hr><div class=row><div><b>'+total(r)+'/15</b>'+change+'<br><span class=muted>'+new Date(r.date).toLocaleString()+'</span></div><button class=alt onclick="openResult('+i+')">Review attempt</button></div>'
+ }).join('')+'</section>'
+}
+function clearRecords(){
+ if(!confirm('Delete the saved quiz and all attempt history in this browser?'))return
+ try{localStorage.removeItem(key)}catch{warning();return}
+ historyList=[];draft=null;answers=[];home()
+}
 function home(){
-show(`<section class=hero><svg viewBox="0 0 460 430" aria-hidden=true><circle cx="265" cy="175" r="95" fill="#efbb76"/>${Array.from({length:30},(_,i)=>`<path d="M0 ${380+i*5} Q145 ${355-i*7} 230 ${245+i*4} T470 ${60+i*9}" stroke="#67c4b0" fill="none" stroke-width="1.6"/>`).join('')}</svg><div><small>Free diagnostic &nbsp; / &nbsp; Module 01</small><h1>Segregated funds<br>&amp; annuities</h1><p>Find out where you lose marks. Work through 15 client scenarios and get a seven-day study plan built around your answers.</p><button onclick="begin()">Start diagnostic &nbsp; →</button><br>15 questions &nbsp; · &nbsp; Self-paced &nbsp; · &nbsp; No sign-up</div></section><div class=cards>${['Test your judgment','Review each answer','Practise a weak area'].map((h,i)=>`<article><small>0${i+1} /</small><h2>${h}</h2><p>${['Choose between similar options as the calculations get harder.','See the calculation or contract detail that decides each case.','Use your topic scores to try a new scenario and plan your week.'][i]}</p></article>`).join('')}</div>`)}
-function begin(){answers=[];start=Date.now();ask()}
+show(`<section class=hero><svg viewBox="0 0 460 430" aria-hidden=true><circle cx="265" cy="175" r="95" fill="#efbb76"/>${Array.from({length:30},(_,i)=>`<path d="M0 ${380+i*5} Q145 ${355-i*7} 230 ${245+i*4} T470 ${60+i*9}" stroke="#67c4b0" fill="none" stroke-width="1.6"/>`).join('')}</svg><div><small>Free diagnostic &nbsp; / &nbsp; Module 01</small><h1>Segregated funds<br>&amp; annuities</h1><p>Find out where you lose marks. Work through 15 client scenarios and get a seven-day study plan built around your answers.</p><button onclick="${draft?'resume':'begin'}()">${draft?'Resume · Question '+(draft.answers.length+1)+' of 15':'Start diagnostic'} &nbsp; →</button><br>15 questions &nbsp; · &nbsp; Self-paced &nbsp; · &nbsp; No sign-up</div></section><div class=cards>${['Test your judgment','Review each answer','Practise a weak area'].map((h,i)=>`<article><small>0${i+1} /</small><h2>${h}</h2><p>${['Choose between similar options as the calculations get harder.','See the calculation or contract detail that decides each case.','Use your topic scores to try a new scenario and plan your week.'][i]}</p></article>`).join('')}</div>${draft||historyList.length?records():''}`)}
+function begin(){
+if(draft){
+ if(!confirm('Replace your unfinished attempt with a new diagnostic?'))return
+ draft=null;save()
+}
+answers=[];start=Date.now();ask()}
 function time(){let s=Math.floor((elapsed??(Date.now()-start))/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 setInterval(()=>{let c=document.querySelector('#clock');if(c)c.textContent=time()},1000)
 function ask(d=null){
 drill=d;locked=false;selected=null
 if(!answers.length)elapsed=null
 const n=answers.length,[t,q,opts]=questions[d??n]
-show(`<div class=grid><section><div class=row><small>${d===null?'Question '+(n+1)+' of 15':'Targeted practice'}</small>${d===null?'<span id=clock>'+time()+'</span>':'Unscored'}</div>${bar(d===null?n/15*100:100)}<small>${topics[t]}</small><h2>${q}</h2>${opts.split('|').map((v,j)=>`<button class=opt aria-pressed=false onclick="pick(${j})"><b>${'ABCD'[j]}</b>${v}</button>`).join('')}<div id=feedback aria-live=polite></div><br><button id=submit disabled onclick="check()">Check answer</button></section><aside><small>Session summary</small><h2>${answers.filter(a=>a.ok).length} / ${answers.length} correct</h2><p>${d===null?'Choose one answer. Once checked, your choice is final.':'Your diagnostic score stays the same.'}</p><hr><b>Study tip</b><p>Use a calculator if needed. Follow the contract terms in each scenario.</p>${d!==null?'<button class=alt onclick="report()">Back to results</button>':''}</aside></div>`)}
+show(`<div class=grid><section><div class=row><small>${d===null?'Question '+(n+1)+' of 15':'Targeted practice'}</small>${d===null?'<span id=clock>'+time()+'</span>':'Unscored'}</div>${bar(d===null?n/15*100:100)}<small>${topics[t]}</small><h2>${q}</h2>${opts.split('|').map((v,j)=>`<button class=opt aria-pressed=false onclick="pick(${j})"><b>${'ABCD'[j]}</b>${v}</button>`).join('')}<div id=feedback aria-live=polite></div><br><button id=submit disabled onclick="check()">Check answer</button></section><aside><small>Session summary</small><h2>${answers.filter(a=>a.ok).length} / ${answers.length} correct</h2><p>${d===null?'Choose one answer. Once checked, your choice is final.':'Your diagnostic score stays the same.'}</p><hr><b>Study tip</b><p>Use a calculator if needed. Follow the contract terms in each scenario.</p><button class=alt onclick="home()">Study home</button> ${d!==null?'<button class=alt onclick="report()">Back to results</button>':''}</aside></div>`)}
 function pick(j){if(locked)return;selected=j;document.querySelectorAll('.opt').forEach((b,i)=>b.setAttribute('aria-pressed',i===j));document.querySelector('#submit').disabled=false}
 function check(){
 if(locked||selected===null)return
 locked=true
 let [t,q,o,k,why,reasons]=questions[drill??answers.length],ok=k===selected
-if(drill===null){answers.push({t,selected,ok});if(answers.length===15)elapsed=Date.now()-start}
+if(drill===null){answers.push({t,selected,ok});if(answers.length===15)elapsed=Date.now()-start;checkpoint()}
 document.querySelectorAll('.opt').forEach((b,i)=>{b.disabled=true;if(i===k)b.classList.add('good');else if(i===selected)b.classList.add('bad')})
 document.querySelector('#feedback').innerHTML=`<div class=note><b>${ok?'Correct':'Incorrect'} · Answer ${'ABCD'[k]}</b><br>${reasons?.[selected]||''} ${why}<details><summary>How to approach this</summary>${tips[t]}</details></div>`
 const b=document.querySelector('#submit'),end=answers.length===15
@@ -58,6 +104,6 @@ b.textContent=end?'View results →':'Next question →';b.onclick=()=>end?repor
 function report(){
 const count=answers.filter(a=>a.ok).length,stats=topics.map((_,i)=>answers.filter(a=>a.t===i&&a.ok).length),order=topics.map((_,i)=>i).sort((a,b)=>stats[a]-stats[b]),w=order[0]
 const plan=[...order.map(i=>topics[i]+' — '+tips[i]),'Rework missed questions without viewing the explanations. If all were correct, explain each alternative.','Retake the diagnostic and compare your reasoning with day one.']
-show(`<div class=grid><section><small>Diagnostic results · ${time()}</small><h1 class=score>${Math.round(count/15*100)}%</h1><p>${count} of 15 correct · Practice score only, not a pass prediction.</p>${topics.map((t,i)=>`<div class=row><b>${t}</b>${stats[i]}/3</div>${bar(stats[i]/3*100)}`).join('')}<div class=note><b>${count===15?'Extension':'Start here'} · ${topics[w]}</b><br>${tips[w]}</div><button onclick="ask(${15+w})">Try a related question →</button><hr><h2>Your seven-day plan</h2><ol>${plan.map(p=>'<li>'+p+'</li>').join('')}</ol><hr><h2>Review your answers</h2>${answers.map((a,i)=>{let [t,q,o,k,why]=questions[i],v=o.split('|');return `<details><summary>${i+1}. ${topics[t]} · ${a.ok?'Correct':'Review'}</summary><p>${q}</p>Your choice — ${v[a.selected]}<br>Correct — ${v[k]}<p>${why}</p></details>`}).join('')}<hr><button class=alt onclick="begin()">Retake diagnostic</button></section><aside><small>Premium preview</small><h2>Continue your practice</h2><p>Planned features include full mock exams, saved progress and an AI tutor.</p><b>CA$29.99 / month</b><p>Proposed price · No purchase available</p><hr><small>More practice</small>${order.map(i=>`<p><button class=alt onclick="ask(${15+i})">${topics[i]} →</button></p>`).join('')}</aside></div>`)}
+show(`<div class=grid><section><small>Diagnostic results · ${time()}</small><h1 class=score>${Math.round(count/15*100)}%</h1><p>${count} of 15 correct · Practice score only, not a pass prediction.</p>${topics.map((t,i)=>`<div class=row><b>${t}</b>${stats[i]}/3</div>${bar(stats[i]/3*100)}`).join('')}<div class=note><b>${count===15?'Extension':'Start here'} · ${topics[w]}</b><br>${tips[w]}</div><button onclick="ask(${15+w})">Try a related question →</button><hr><h2>Your seven-day plan</h2><ol>${plan.map(p=>'<li>'+p+'</li>').join('')}</ol><hr><h2>Review your answers</h2>${answers.map((a,i)=>{let [t,q,o,k,why]=questions[i],v=o.split('|');return `<details><summary>${i+1}. ${topics[t]} · ${a.ok?'Correct':'Review'}</summary><p>${q}</p>Your choice — ${v[a.selected]}<br>Correct — ${v[k]}<p>${why}</p></details>`}).join('')}<hr><button class=alt onclick="begin()">Retake diagnostic</button> <button class=alt onclick="home()">Home &amp; history</button></section><aside><small>Premium preview</small><h2>Continue your practice</h2><p>Planned features include full mock exams, saved progress and an AI tutor.</p><b>CA$29.99 / month</b><p>Proposed price · No purchase available</p><hr><small>More practice</small>${order.map(i=>`<p><button class=alt onclick="ask(${15+i})">${topics[i]} →</button></p>`).join('')}</aside></div>`)}
 home()
 </script></html>
