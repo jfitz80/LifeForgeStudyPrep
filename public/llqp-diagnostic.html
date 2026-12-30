@@ -2,8 +2,22 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f6f4;color:#142e39;font:16px/1.55 system-ui}header{background:white;border-bottom:1px solid #dce4e2}nav,main,footer{width:min(1040px,92%);margin:auto}nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}nav{height:76px;font-size:21px;letter-spacing:-.8px}i{color:#087363;font-style:normal}small,.tag{font:700 12px/1.5 system-ui;letter-spacing:1.4px;text-transform:uppercase;color:#096b60}.tag{background:#dcf2e9;padding:6px 12px;border-radius:30px}main{margin:38px auto}section,aside,article{background:white;border:1px solid #dce5e3;border-radius:20px;padding:clamp(20px,4vw,42px)}.hero{position:relative;overflow:hidden;background:#102f3e;color:white;padding:6%;border:0}.hero div{position:relative;max-width:570px}.hero small{color:#87e4cd}.hero p{color:#d0e1e5;max-width:460px;font-size:18px}svg{position:absolute;right:-40px;bottom:-5%;width:47%}h1,h2,h3,p{margin:0 0 18px}h1{font:normal clamp(40px,5.3vw,66px)/1.04 Georgia;letter-spacing:-1.8px;margin:20px 0}h2{font:normal 29px/1.27 Georgia;margin-top:15px}h3{font-size:18px}button{border:0;background:#09685e;color:white;font:inherit;font-weight:650;border-radius:11px;padding:14px 21px;cursor:pointer}button:hover{filter:brightness(.92)}button:disabled{opacity:.45;cursor:default}.hero button{background:#99edd0;color:#10383c;margin:14px 0}button.alt{background:#edf2f2;color:#153847}.grid{display:grid;grid-template-columns:2.2fr 1fr;gap:20px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}article,aside{padding:24px}article p,footer,.muted{color:#506572;font-size:14px;margin:0}footer{padding-bottom:30px}.opt{display:flex;align-items:center;gap:16px;width:100%;text-align:left;background:white;color:inherit;border:1px solid #cbd8dc;margin:11px 0;font-weight:500;padding:13px}.opt b{background:#eef3f3;border-radius:8px;padding:5px 11px}.opt[aria-pressed=true]{background:#e2f6ef;border:2px solid #087669;padding:12px}.opt:disabled{opacity:1}.opt.good,.note{background:#e3f6ee;color:#105847}.opt.bad{background:#ffefea;color:#902f22}.note{padding:18px;border-radius:12px;margin:16px 0}.track{height:7px;background:#e6edec;border-radius:9px;margin:12px 0 24px;overflow:hidden}.fill{background:#128671;height:100%}aside{align-self:start}aside p{font-size:14px}hr{border:0;border-top:1px solid #dfe7e6;margin:22px 0}summary{cursor:pointer;font-weight:650;padding:10px 0}li{margin-bottom:10px}.score{font:52px Georgia;color:#086958}button:focus-visible,summary:focus-visible{outline:3px solid #c68119}main:focus{outline:none}
 @media(max-width:800px){.grid,.cards{grid-template-columns:1fr}svg{opacity:.18;width:80%}main{margin:18px auto}h2{font-size:23px}nav{height:62px;font-size:18px}.tag{font-size:10px}.hero{padding:28px 22px}.hero p{font-size:16px}button{font-size:15px}.row{flex-wrap:wrap}}
+dialog{border:none;border-radius:18px;width:min(440px,94%);color:inherit;padding:26px}dialog::backdrop{background:#102f3e99}input{width:100%;padding:12px;border:1px solid #809698;border-radius:8px;margin:8px 0 15px;font:inherit}#identity,#studentName{overflow-wrap:anywhere}#identity{font-size:14px;letter-spacing:0}#message{color:#8b3c20}nav button{padding:9px 14px;font-size:14px}nav{height:auto;min-height:74px;flex-wrap:wrap;padding:10px 0}@media(max-width:600px){nav .tag{display:none}nav b{flex:1}}
 </style>
-<header><nav><b><i>◩</i> LifeForge<i>Prep</i></b><span class=tag>LLQP · Canada</span></nav></header>
+<header><nav><b><i>◩</i> LifeForge<i>Prep</i></b><span class=tag>LLQP · Canada</span><span id=identity></span><button onclick="accounts()">Student account</button></nav></header>
+<dialog oncancel="if(this.inert||main.inert)event.preventDefault()" id=account aria-labelledby=heading onclose="resetForm()">
+<div class=row><small id=heading>Student account</small><button class=alt onclick="get('account').close()">Close</button></div>
+<div id=choices>
+<form id=authForm hidden onsubmit="auth(event)">
+<h2>Sign in or join</h2><p>Use an email code to save progress across devices. Your first sign-in creates an account. Guest results stay separate.</p>
+<label>Email address<input type=email autocomplete=email id=email required></label>
+<input id=code aria-label="Email code" autocomplete=one-time-code inputmode=numeric placeholder="Email code" required hidden disabled>
+<button id=action>Send email code</button></form>
+<p id=offline>Cloud sign-in requires the configured website.</p>
+<hr><form onsubmit="demo(event)"><h3>Try a local profile</h3><p class=muted>Use a nickname to create or reopen a demo. Anyone on this browser can access it. No password or cloud sync.</p>
+<label>Nickname<input id=alias maxlength=24 required placeholder="e.g. Alex"></label><button>Open local profile</button></form></div>
+<div id=signed hidden><h2 id=studentName></h2><p>Progress saves after each checked answer.</p></div>
+<p role=status id=message></p><hr><button class=alt id=leave onclick="leave()">Return to guest</button></dialog>
 <main tabindex=-1></main><footer>Independent practice prototype · Illustrative contracts and draft questions. Check your approved course materials. <span id="storage">Progress saves after each checked answer in this browser only. Keep the same file and browser to resume.</span></footer>
 <script>
 const topics=['Guarantee values','Withdrawals','Resets & fees','Income periods','Survivor benefits']
@@ -34,21 +48,13 @@ const main=document.querySelector('main')
 let answers=[],start,elapsed,selected,drill=null,locked=false
 const show=html=>{main.innerHTML=html;main.focus();window.scrollTo(0,0)}
 const bar=n=>`<div class=track><div class=fill style="width:${n}%"></div></div>`
-const key='lifeForge.sg.v2'
+
 let historyList=[],draft=null
 function warning(){
  document.querySelector('#storage').textContent='Browser storage unavailable. This session may be lost when you close or reload.'
 }
 function valid(r){
  return r && Array.isArray(r.answers) && r.answers.length>0 && r.answers.length<=15 && Number.isFinite(r.elapsed)&&r.elapsed>=0 && Number.isFinite(r.date)&&r.answers.every((a,i)=>a && Number.isInteger(a.selected)&&a.selected>=0&&a.selected<4&&a.t===questions[i][0]&&a.ok===(a.selected===questions[i][3]))
-}
-try{
- const data=JSON.parse(localStorage.getItem(key)||'{}')
- if(valid(data.draft)&&data.draft.answers.length<15)draft=data.draft
- if(Array.isArray(data.records))historyList=data.records.filter(r=>valid(r)&&r.answers.length===15).slice(0,10)
-}catch{warning()}
-function save(){
- try{localStorage.setItem(key,JSON.stringify({draft,records:historyList}))}catch{warning()}
 }
 function checkpoint(){
  const row={answers:answers.slice(),elapsed:elapsed??Date.now()-start,date:Date.now()}
@@ -64,15 +70,15 @@ function openResult(i){
 }
 function total(row){return row.answers.filter(a=>a.ok).length}
 function records(){
- return '<section style="margin-top:20px"><div class=row><h2>Recent attempts</h2><button class=alt onclick="clearRecords()">Clear progress</button></div><p class=muted>Up to 10 completed diagnostics in this browser. Follow-up drills are excluded.</p>'+historyList.map((r,i)=>{
+ return '<section style="margin-top:20px"><div class=row><h2>Recent attempts</h2><button class=alt onclick="clearRecords()">Clear progress</button></div><p class=muted>Up to 10 completed diagnostics for this profile. Follow-up drills are excluded.</p>'+historyList.map((r,i)=>{
  const diff=historyList[i+1]?total(r)-total(historyList[i+1]):null
  const change=diff===null?'':diff===0?' · Same score': ' · '+(diff>0?'+':'')+diff+' correct vs previous'
  return '<hr><div class=row><div><b>'+total(r)+'/15</b>'+change+'<br><span class=muted>'+new Date(r.date).toLocaleString()+'</span></div><button class=alt onclick="openResult('+i+')">Review attempt</button></div>'
  }).join('')+'</section>'
 }
 function clearRecords(){
- if(!confirm('Delete the saved quiz and all attempt history in this browser?'))return
- try{localStorage.removeItem(key)}catch{warning();return}
+ if(!confirm('Delete the saved quiz and all attempt history for this profile?'))return
+ if(student){restore({});save()}else try{localStorage.removeItem(key)}catch{warning();return}
  historyList=[];draft=null;answers=[];home()
 }
 function home(){
@@ -105,5 +111,114 @@ function report(){
 const count=answers.filter(a=>a.ok).length,stats=topics.map((_,i)=>answers.filter(a=>a.t===i&&a.ok).length),order=topics.map((_,i)=>i).sort((a,b)=>stats[a]-stats[b]),w=order[0]
 const plan=[...order.map(i=>topics[i]+' — '+tips[i]),'Rework missed questions without viewing the explanations. If all were correct, explain each alternative.','Retake the diagnostic and compare your reasoning with day one.']
 show(`<div class=grid><section><small>Diagnostic results · ${time()}</small><h1 class=score>${Math.round(count/15*100)}%</h1><p>${count} of 15 correct · Practice score only, not a pass prediction.</p>${topics.map((t,i)=>`<div class=row><b>${t}</b>${stats[i]}/3</div>${bar(stats[i]/3*100)}`).join('')}<div class=note><b>${count===15?'Extension':'Start here'} · ${topics[w]}</b><br>${tips[w]}</div><button onclick="ask(${15+w})">Try a related question →</button><hr><h2>Your seven-day plan</h2><ol>${plan.map(p=>'<li>'+p+'</li>').join('')}</ol><hr><h2>Review your answers</h2>${answers.map((a,i)=>{let [t,q,o,k,why]=questions[i],v=o.split('|');return `<details><summary>${i+1}. ${topics[t]} · ${a.ok?'Correct':'Review'}</summary><p>${q}</p>Your choice — ${v[a.selected]}<br>Correct — ${v[k]}<p>${why}</p></details>`}).join('')}<hr><button class=alt onclick="begin()">Retake diagnostic</button> <button class=alt onclick="home()">Home &amp; history</button></section><aside><small>Premium preview</small><h2>Continue your practice</h2><p>Planned features include full mock exams, saved progress and an AI tutor.</p><b>CA$29.99 / month</b><p>Proposed price · No purchase available</p><hr><small>More practice</small>${order.map(i=>`<p><button class=alt onclick="ask(${15+i})">${topics[i]} →</button></p>`).join('')}</aside></div>`)}
-home()
+const guestKey='lifeForge.sg.v2'
+let key=guestKey, student=null, config=null, pending=Promise.resolve(),failure=false, revision=0
+const get=id=>document.getElementById(id)
+function restore(data){
+ draft=valid(data?.draft)&&data.draft.answers.length<15?data.draft:null
+ historyList=Array.isArray(data?.records)?data.records.filter(r=>valid(r)&&r.answers.length===15).slice(0,10):[]
+ answers=[];elapsed=null;drill=null
+}
+function local(name=''){
+ student=null;failure=false
+ key=name?guestKey+'.demo.'+name:guestKey
+ get('identity').textContent=name?'Demo · '+name:'Guest'
+ get('storage').textContent='Saved on this browser only. Local profiles can be opened by anyone using this browser.'
+ restore({})
+ try{restore(JSON.parse(localStorage.getItem(key)||'{}'))}catch{warning()}
+ home()
+}
+async function request(path,body,token,method='POST'){
+ const headers={'Content-Type':'application/json',apikey:config.key}
+ if(token)headers.Authorization='Bearer '+token
+ if(method==='PATCH')headers.Prefer='return=representation'
+ const result=await fetch(config.url+path,{method,headers,body:body?JSON.stringify(body):undefined,cache:'no-store',signal:AbortSignal.timeout(12000)})
+ if(!result.ok)throw Error(String(result.status))
+ const raw=await result.text()
+ return raw?JSON.parse(raw):null
+}
+function save(){
+ const snapshot=JSON.stringify({draft,records:historyList})
+ if(!student){
+  try{localStorage.setItem(key,snapshot)}catch{warning()}
+  return
+ }
+ get('storage').textContent='Saving to your account…'
+ pending=pending.then(async()=>{
+  if(failure)throw Error()
+  const rows=await request('/rest/v1/student_progress?user_id=eq.'+student.id+'&revision=eq.'+revision,{progress:JSON.parse(snapshot),revision:revision+1},student.token,'PATCH')
+  if(rows?.length!==1)throw Error()
+  revision++
+  get('storage').textContent='Saved to your student account.'
+ }).catch(()=>{
+  failure=true
+  get('storage').textContent='Changes unsaved. Session expired, connection lost or another tab changed your record. Sign in again to reload saved progress.'
+ })
+}
+async function accounts(){
+ const box=get('account')
+ box.showModal()
+ get('signed').hidden=!student
+ get('choices').hidden=!!student
+ get('message').textContent=''
+ get('studentName').textContent=student?.email||''
+ if(student||config||location.protocol==='file:')return
+ try{
+  const r=await fetch('/api/student-config',{cache:'no-store'})
+  if(!r.ok)return
+  const c=await r.json()
+  if(/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(c.url)&&c.key.startsWith('sb_publishable_')){
+   config=c;get('authForm').hidden=false;get('offline').hidden=true
+  }
+ }catch{}
+}
+function demo(event){
+ event.preventDefault()
+ const name=get('alias').value.trim()
+ if(!name)return
+ local(name);get('account').close()
+}
+async function auth(event){
+ event.preventDefault()
+ const form=event.target, email=get('email').value.trim(), code=get('code')
+ const msg=get('message')
+ get('account').inert=true;get('action').disabled=true
+ try{
+  if(code.disabled){
+   await request('/auth/v1/otp',{email,create_user:true})
+   code.disabled=false;code.hidden=false;get('email').readOnly=true
+   get('action').textContent='Verify code';msg.textContent='Enter the code sent to your email.';code.focus()
+   return
+  }
+  const session=await request('/auth/v1/verify',{email,token:code.value.trim(),type:'email'})
+  const user={id:session.user.id,email:session.user.email,token:session.access_token}
+  let rows=await request('/rest/v1/student_progress?select=progress,revision&user_id=eq.'+user.id,null,user.token,'GET')
+  if(!rows.length)await request('/rest/v1/student_progress',{user_id:user.id},user.token)
+  if(!get('account').open)return
+  revision=rows[0]?.revision??0;student=user;failure=false
+  restore(rows[0]?.progress)
+  get('identity').textContent='Student'
+  get('storage').textContent='Account active. Sign in again after a refresh. Guest progress stays separate.'
+  home();get('account').close()
+ }catch(e){msg.textContent=e.message==='429'?'Too many requests. Please wait before trying again.':'Unable to sign in. Check your connection and code, or close and try again.'}
+ finally{get('account').inert=false;get('action').disabled=false}
+}
+function resetForm(){
+ get('authForm').reset();get('email').readOnly=false
+ get('code').disabled=true;get('code').hidden=true;get('action').textContent='Send email code'
+ get('alias').value=''
+}
+async function leave(){
+ const current=student
+ if(current){
+  get('account').inert=true;get('leave').disabled=true
+  main.inert=true
+  await pending
+  if(failure&&!confirm('Leave and discard unsaved changes?')){main.inert=false;get('account').inert=false;get('leave').disabled=false;return}
+  try{await request('/auth/v1/logout?scope=local',null,current.token)}catch{}
+  main.inert=false;get('account').inert=false;get('leave').disabled=false
+ }
+ local();get('account').close()
+}
+local()
 </script></html>
